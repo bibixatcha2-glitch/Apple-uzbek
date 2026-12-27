@@ -1,0 +1,6 @@
+{
+  "name": "SilkTV",
+  "description": "Dark-mode live TV and cinema streaming app with EN/RU/UZ localization, adaptive HLS playback, offline downloads, streaming brand hubs, user profiles, parental controls, and cloud sync.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

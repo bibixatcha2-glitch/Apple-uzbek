@@ -1,0 +1,108 @@
+{
+  "entities": {
+    "UserAccount": {
+      "title": "UserAccount",
+      "description": "Authenticated user account settings including language, active profile, and optional parental PIN hash.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string", "description": "Firebase Auth UID of the account owner." },
+        "displayName": { "type": "string", "description": "Display name for the account." },
+        "preferredLanguage": { "type": "string", "enum": ["en", "ru", "uz"], "description": "UI language code." },
+        "activeProfileId": { "type": "string", "description": "Currently selected viewer profile ID." },
+        "parentalPinHash": { "type": "string", "description": "Optional SHA-256 hash of 4-digit parental control PIN." },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp set via FieldValue.serverTimestamp()." }
+      },
+      "required": ["ownerUid", "displayName", "preferredLanguage", "activeProfileId", "createdAt", "updatedAt"]
+    },
+    "ViewerProfile": {
+      "title": "ViewerProfile",
+      "description": "Household viewer profile with kids mode and maturity rating preferences.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "name": { "type": "string" },
+        "avatarKey": { "type": "string" },
+        "kidsMode": { "type": "boolean" },
+        "maturityLimit": { "type": "string", "enum": ["ALL", "PG13", "18+"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["ownerUid", "name", "avatarKey", "kidsMode", "maturityLimit", "createdAt", "updatedAt"]
+    },
+    "FavoriteEntry": {
+      "title": "FavoriteEntry",
+      "description": "Saved favorite TV channel or movie synced across devices.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "profileId": { "type": "string" },
+        "contentId": { "type": "string" },
+        "contentType": { "type": "string", "enum": ["CHANNEL", "MOVIE"] },
+        "title": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["ownerUid", "profileId", "contentId", "contentType", "title", "createdAt", "updatedAt"]
+    },
+    "WatchHistoryEntry": {
+      "title": "WatchHistoryEntry",
+      "description": "Synced playback history entry driving Continue Watching and personalized recommendations.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "profileId": { "type": "string" },
+        "contentId": { "type": "string" },
+        "contentType": { "type": "string", "enum": ["CHANNEL", "MOVIE"] },
+        "title": { "type": "string" },
+        "category": { "type": "string" },
+        "countryCode": { "type": "string" },
+        "positionSeconds": { "type": "integer" },
+        "durationSeconds": { "type": "integer" },
+        "watchCount": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["ownerUid", "profileId", "contentId", "contentType", "title", "category", "countryCode", "positionSeconds", "durationSeconds", "watchCount", "createdAt", "updatedAt"]
+    },
+    "DownloadRecord": {
+      "title": "DownloadRecord",
+      "description": "Metadata for offline downloaded cinema content.",
+      "type": "object",
+      "properties": {
+        "ownerUid": { "type": "string" },
+        "contentId": { "type": "string" },
+        "title": { "type": "string" },
+        "qualityLabel": { "type": "string" },
+        "localFileName": { "type": "string" },
+        "sizeBytes": { "type": "integer" },
+        "status": { "type": "string", "enum": ["QUEUED", "DOWNLOADING", "COMPLETED", "FAILED"] },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp." }
+      },
+      "required": ["ownerUid", "contentId", "title", "qualityLabel", "localFileName", "sizeBytes", "status", "createdAt", "updatedAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": { "$ref": "#/entities/UserAccount" },
+      "description": "Per-user account settings and parental PIN hash."
+    },
+    "/users/{userId}/profiles/{profileId}": {
+      "schema": { "$ref": "#/entities/ViewerProfile" },
+      "description": "Per-user household viewer profiles."
+    },
+    "/users/{userId}/favorites/{contentId}": {
+      "schema": { "$ref": "#/entities/FavoriteEntry" },
+      "description": "Per-user saved favorite channels and movies."
+    },
+    "/users/{userId}/history/{contentId}": {
+      "schema": { "$ref": "#/entities/WatchHistoryEntry" },
+      "description": "Per-user playback progress and watch history."
+    },
+    "/users/{userId}/downloads/{contentId}": {
+      "schema": { "$ref": "#/entities/DownloadRecord" },
+      "description": "Per-user offline download metadata records."
+    }
+  }
+}

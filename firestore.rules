@@ -1,0 +1,194 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function isValidTimestamp(value) {
+      return value is timestamp && value <= request.time;
+    }
+
+    function isValidUserAccount(data, userId) {
+      return data.ownerUid is string && data.ownerUid == userId &&
+             data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 60 &&
+             data.preferredLanguage in ['en', 'ru', 'uz'] &&
+             data.activeProfileId is string && isValidId(data.activeProfileId) &&
+             (!('parentalPinHash' in data) || (data.parentalPinHash is string && data.parentalPinHash.size() <= 128)) &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidViewerProfile(data, userId) {
+      return data.ownerUid is string && data.ownerUid == userId &&
+             data.name is string && data.name.size() >= 1 && data.name.size() <= 30 &&
+             data.avatarKey is string && data.avatarKey.size() >= 1 && data.avatarKey.size() <= 30 &&
+             data.kidsMode is bool &&
+             data.maturityLimit in ['ALL', 'PG13', '18+'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidFavoriteEntry(data, userId, contentId) {
+      return data.ownerUid is string && data.ownerUid == userId &&
+             data.profileId is string && isValidId(data.profileId) &&
+             data.contentId is string && data.contentId == contentId &&
+             data.contentType in ['CHANNEL', 'MOVIE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidWatchHistoryEntry(data, userId, contentId) {
+      return data.ownerUid is string && data.ownerUid == userId &&
+             data.profileId is string && isValidId(data.profileId) &&
+             data.contentId is string && data.contentId == contentId &&
+             data.contentType in ['CHANNEL', 'MOVIE'] &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.category is string && data.category.size() >= 1 && data.category.size() <= 40 &&
+             data.countryCode is string && data.countryCode.size() >= 1 && data.countryCode.size() <= 12 &&
+             data.positionSeconds is int && data.positionSeconds >= 0 && data.positionSeconds <= 86400 &&
+             data.durationSeconds is int && data.durationSeconds >= 0 && data.durationSeconds <= 86400 &&
+             data.watchCount is int && data.watchCount >= 1 && data.watchCount <= 100000 &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDownloadRecord(data, userId, contentId) {
+      return data.ownerUid is string && data.ownerUid == userId &&
+             data.contentId is string && data.contentId == contentId &&
+             data.title is string && data.title.size() >= 1 && data.title.size() <= 120 &&
+             data.qualityLabel is string && data.qualityLabel.size() >= 1 && data.qualityLabel.size() <= 30 &&
+             data.localFileName is string && data.localFileName.size() >= 1 && data.localFileName.size() <= 160 &&
+             data.sizeBytes is int && data.sizeBytes >= 0 && data.sizeBytes <= 20000000000 &&
+             data.status in ['QUEUED', 'DOWNLOADING', 'COMPLETED', 'FAILED'] &&
+             isValidTimestamp(data.createdAt) &&
+             isValidTimestamp(data.updatedAt);
+    }
+
+    match /users/{userId} {
+      allow get: if isOwner(userId) && isValidId(userId);
+      allow list: if false;
+
+      allow create: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       incoming().keys().hasAll(['ownerUid', 'displayName', 'preferredLanguage', 'activeProfileId', 'createdAt', 'updatedAt']) &&
+                       incoming().keys().hasOnly(['ownerUid', 'displayName', 'preferredLanguage', 'activeProfileId', 'parentalPinHash', 'createdAt', 'updatedAt']) &&
+                       isValidUserAccount(incoming(), userId);
+
+      allow update: if isOwner(userId) &&
+                       isValidId(userId) &&
+                       isValidUserAccount(incoming(), userId) &&
+                       incoming().ownerUid == existing().ownerUid &&
+                       incoming().createdAt == existing().createdAt &&
+                       incoming().diff(existing()).affectedKeys().hasOnly(['displayName', 'preferredLanguage', 'activeProfileId', 'parentalPinHash', 'updatedAt']);
+
+      allow delete: if isOwner(userId) && isValidId(userId);
+
+      match /profiles/{profileId} {
+        allow get: if isOwner(userId) && isValidId(profileId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         incoming().keys().hasAll(['ownerUid', 'name', 'avatarKey', 'kidsMode', 'maturityLimit', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'name', 'avatarKey', 'kidsMode', 'maturityLimit', 'createdAt', 'updatedAt']) &&
+                         isValidViewerProfile(incoming(), userId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(profileId) &&
+                         isValidViewerProfile(incoming(), userId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['name', 'avatarKey', 'kidsMode', 'maturityLimit', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(profileId);
+      }
+
+      match /favorites/{contentId} {
+        allow get: if isOwner(userId) && isValidId(contentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(contentId) &&
+                         incoming().keys().hasAll(['ownerUid', 'profileId', 'contentId', 'contentType', 'title', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'profileId', 'contentId', 'contentType', 'title', 'createdAt', 'updatedAt']) &&
+                         isValidFavoriteEntry(incoming(), userId, contentId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(contentId) &&
+                         isValidFavoriteEntry(incoming(), userId, contentId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().contentId == existing().contentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'contentType', 'title', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(contentId);
+      }
+
+      match /history/{contentId} {
+        allow get: if isOwner(userId) && isValidId(contentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(contentId) &&
+                         incoming().keys().hasAll(['ownerUid', 'profileId', 'contentId', 'contentType', 'title', 'category', 'countryCode', 'positionSeconds', 'durationSeconds', 'watchCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'profileId', 'contentId', 'contentType', 'title', 'category', 'countryCode', 'positionSeconds', 'durationSeconds', 'watchCount', 'createdAt', 'updatedAt']) &&
+                         isValidWatchHistoryEntry(incoming(), userId, contentId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(contentId) &&
+                         isValidWatchHistoryEntry(incoming(), userId, contentId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().contentId == existing().contentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['profileId', 'contentType', 'title', 'category', 'countryCode', 'positionSeconds', 'durationSeconds', 'watchCount', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(contentId);
+      }
+
+      match /downloads/{contentId} {
+        allow get: if isOwner(userId) && isValidId(contentId);
+        allow list: if isOwner(userId);
+
+        allow create: if isOwner(userId) &&
+                         isValidId(contentId) &&
+                         incoming().keys().hasAll(['ownerUid', 'contentId', 'title', 'qualityLabel', 'localFileName', 'sizeBytes', 'status', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['ownerUid', 'contentId', 'title', 'qualityLabel', 'localFileName', 'sizeBytes', 'status', 'createdAt', 'updatedAt']) &&
+                         isValidDownloadRecord(incoming(), userId, contentId);
+
+        allow update: if isOwner(userId) &&
+                         isValidId(contentId) &&
+                         isValidDownloadRecord(incoming(), userId, contentId) &&
+                         incoming().ownerUid == existing().ownerUid &&
+                         incoming().contentId == existing().contentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'qualityLabel', 'localFileName', 'sizeBytes', 'status', 'updatedAt']);
+
+        allow delete: if isOwner(userId) && isValidId(contentId);
+      }
+    }
+  }
+}
