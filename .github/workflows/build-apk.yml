@@ -31,6 +31,13 @@ jobs:
 
       - name: Build debug APK
         run: |
+          keytool -genkeypair -noprompt \
+            -alias androiddebugkey \
+            -keystore debug.keystore \
+            -storepass android \
+            -keypass android \
+            -dname "CN=Android Debug,O=Android,C=US" \
+            -keyalg RSA -keysize 2048 -validity 10000
           curl -fL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
           unzip -q /tmp/gradle.zip -d /tmp
           /tmp/gradle-9.3.1/bin/gradle assembleDebug --no-daemon
