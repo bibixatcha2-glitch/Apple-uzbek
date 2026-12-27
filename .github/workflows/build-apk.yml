@@ -30,7 +30,10 @@ jobs:
           packages: platform-tools platforms;android-36 build-tools;36.0.0
 
       - name: Build debug APK
-        run: ./gradlew assembleDebug
+        run: |
+          curl -fL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
+          unzip -q /tmp/gradle.zip -d /tmp
+          /tmp/gradle-9.3.1/bin/gradle assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
