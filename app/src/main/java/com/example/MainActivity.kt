@@ -66,6 +66,7 @@ import com.example.i18n.AppLanguage
 import com.example.i18n.LocalAppStrings
 import com.example.i18n.stringsFor
 import com.example.ui.auth.AuthScreen
+import com.example.ui.auth.configuredFirebaseAuth
 import com.example.ui.auth.onGoogleSignInClicked
 import com.example.ui.auth.signOutUser
 import com.example.ui.components.ParentalPinDialog
@@ -86,9 +87,7 @@ import com.example.ui.theme.SilkSurface
 import com.example.ui.theme.SilkTextPrimary
 import com.example.ui.theme.SilkTextSecondary
 import com.example.ui.theme.SilkTvTheme
-import com.google.firebase.Firebase
 import com.google.firebase.auth.FirebaseAuth
-import com.google.firebase.auth.auth
 import com.google.firebase.firestore.FirebaseFirestore
 import kotlinx.coroutines.launch
 
@@ -121,16 +120,21 @@ private fun SilkTvAppRoot() {
     val scope = rememberCoroutineScope()
     val guestStore = remember(context) { LocalGuestStore(context.applicationContext) }
     val guestSnap by guestStore.snapshotFlow.collectAsStateWithLifecycle(initialValue = null)
+    val firebaseAuth = remember(context) { configuredFirebaseAuth(context.applicationContext) }
 
-    var currentUser by remember { mutableStateOf(Firebase.auth.currentUser) }
+    var currentUser by remember(firebaseAuth) { mutableStateOf(firebaseAuth?.currentUser) }
     var preAuthLanguage by remember { mutableStateOf(AppLanguage.EN) }
 
-    DisposableEffect(Unit) {
-        val listener = FirebaseAuth.AuthStateListener { auth ->
-            currentUser = auth.currentUser
+    DisposableEffect(firebaseAuth) {
+        if (firebaseAuth == null) {
+            onDispose {}
+        } else {
+            val listener = FirebaseAuth.AuthStateListener { auth ->
+                currentUser = auth.currentUser
+            }
+            firebaseAuth.addAuthStateListener(listener)
+            onDispose { firebaseAuth.removeAuthStateListener(listener) }
         }
-        Firebase.auth.addAuthStateListener(listener)
-        onDispose { Firebase.auth.removeAuthStateListener(listener) }
     }
 
     val user = currentUser
@@ -173,7 +177,7 @@ private fun SilkTvAppRoot() {
                         preAuthLanguage = lang
                         scope.launch { guestStore.setLanguage(lang) }
                     },
-                    onAuthSuccess = { currentUser = Firebase.auth.currentUser },
+                    onAuthSuccess = { currentUser = firebaseAuth?.currentUser },
                     onContinueAsGuest = {
                         scope.launch { guestStore.setGuestModeEnabled(true) }
                     }
@@ -371,7 +375,11 @@ private fun SilkTvShell(
                                     if (isGuestMode) {
                                         onExitGuestToAuth()
                                     } else {
-                                        signOutUser(credentialManager = credentialManager, scope = scope)
+                                        signOutUser(
+                                            context = context,
+                                            credentialManager = credentialManager,
+                                            scope = scope
+                                        )
                                     }
                                 }
                             )

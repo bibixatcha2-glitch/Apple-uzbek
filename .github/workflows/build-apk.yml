@@ -40,7 +40,7 @@ jobs:
             -keyalg RSA -keysize 2048 -validity 10000
           curl -fL -o /tmp/gradle.zip https://services.gradle.org/distributions/gradle-9.3.1-bin.zip
           unzip -q /tmp/gradle.zip -d /tmp
-          /tmp/gradle-9.3.1/bin/gradle assembleDebug --no-daemon
+          /tmp/gradle-9.3.1/bin/gradle testDebugUnitTest assembleDebug --no-daemon
 
       - name: Upload APK
         uses: actions/upload-artifact@v4
